@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 
 beforeEach(function () {
     $this->originalBasePath = base_path();
@@ -87,4 +90,84 @@ it('refuses to replace a symlink', function () {
         ->assertFailed();
 
     expect(File::get($target))->toBe("/vendor\n");
+});
+
+it('reports declared, transitive, and missing catalog packages without installing in preview mode', function () {
+    Process::fake();
+    File::put(base_path('composer.json'), '{"require":{"filament/filament":"^5.0"}}');
+    File::put(base_path('composer.lock'), '{"packages":[{"name":"livewire/livewire"}]}');
+    File::put(base_path('package.json'), '{}');
+
+    expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
+    expect(Artisan::output())
+        ->toMatch('/aws\/aws-sdk-php\s+\| Missing/')
+        ->toMatch('/filament\/filament\s+\| Declared/')
+        ->toMatch('/livewire\/livewire\s+\| Transitive/')
+        ->toMatch('/eslint\s+\| Missing/')
+        ->not->toContain('axios');
+
+    Process::assertNothingRan();
+});
+
+it('installs selected packages in their correct scopes after confirmation', function () {
+    Process::fake();
+    File::put(base_path('composer.json'), '{}');
+    File::put(base_path('package.json'), '{}');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['aws/aws-sdk-php', 'larastan/larastan', 'eslint'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->expectsOutputToContain('Installed the selected packages.')
+        ->assertSuccessful();
+
+    Process::assertRanInOrder([
+        fn (PendingProcess $process): bool => $process->path === base_path()
+            && $process->command === ['composer', 'require', '--no-interaction', 'aws/aws-sdk-php'],
+        fn (PendingProcess $process): bool => $process->command === ['composer', 'require', '--dev', '--no-interaction', 'larastan/larastan'],
+        fn (PendingProcess $process): bool => $process->command === ['npm', 'install', '--save-dev', 'eslint'],
+    ]);
+});
+
+it('does not install selected packages when confirmation is declined', function () {
+    Process::fake();
+    File::put(base_path('composer.json'), '{}');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['aws/aws-sdk-php'])
+        ->expectsConfirmation('Install the selected packages?', 'no')
+        ->assertSuccessful();
+
+    Process::assertNothingRan();
+});
+
+it('reports install failure and stops before running later package managers', function () {
+    Process::fake(['*composer*' => Process::result(errorOutput: 'Conflict', exitCode: 1)]);
+    File::put(base_path('composer.json'), '{}');
+    File::put(base_path('package.json'), '{}');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['aws/aws-sdk-php', 'eslint'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->expectsOutputToContain('composer failed while installing aws/aws-sdk-php')
+        ->assertFailed();
+
+    Process::assertDidntRun(fn (PendingProcess $process): bool => $process->command === ['npm', 'install', '--save-dev', 'eslint']);
+});
+
+it('keeps npm from writing a second lockfile in a project using a different manager', function () {
+    Process::fake();
+    File::put(base_path('package.json'), '{}');
+    File::put(base_path('bun.lock'), '');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['eslint'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->expectsOutputToContain('npm installation was skipped.')
+        ->assertFailed();
+
+    Process::assertNothingRan();
 });

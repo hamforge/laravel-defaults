@@ -70,6 +70,12 @@ lines and explicit exceptions. It compares literal patterns, so an existing broa
 wildcard may already cover a proposed rule. The baseline leaves `.ai`,
 `.agents`, and `.github/skills` available for project-owned instructions.
 
+The package review shows which Composer and npm dependencies are declared directly,
+resolved through the lockfile, or missing. Select the packages to add, then confirm.
+The AWS SDK is a Composer application dependency. Development tools go into
+Composer's development requirements or npm's development dependencies.
+Selecting Filament adds the dependency. Panel setup is a separate step.
+
 Use `php artisan hamforge:defaults --no-interaction` to preview without writing files.
 
 ## Changelog
