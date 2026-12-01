@@ -1,18 +1,22 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "hamforge/laravel-defaults",
-    "description": "",
+    "description": "Interactive development defaults for Laravel applications.",
     "keywords": [
         "laravel",
         "hamforge",
         "laravel-defaults"
     ],
-    "homepage": "https://github.com/hamforge/laravel-defaults",
+    "homepage": "https://hamforge.dev",
+    "support": {
+        "issues": "https://github.com/hamforge/laravel-defaults/issues",
+        "source": "https://github.com/hamforge/laravel-defaults"
+    },
     "license": "MIT",
     "authors": [
         {
-            "name": "Josh Benham",
-            "email": "joshbenham@gmail.com",
+            "name": "hamforge",
+            "email": "hello@hamforge.dev",
             "role": "Developer"
         }
     ],

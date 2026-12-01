@@ -4,7 +4,7 @@ description: >
   Configure and apply the Laravel Defaults package in Laravel applications.
 license: MIT
 metadata:
-  author: Josh Benham
+  author: hamforge
 ---
 
 # Laravel Defaults

@@ -107,7 +107,7 @@ Please review [our security policy](.github/SECURITY.md) on how to report securi
 
 ## Credits
 
-- [Josh Benham](https://github.com/hamforge)
+- [hamforge](https://github.com/hamforge)
 - [All Contributors](../../contributors)
 
 ## License
