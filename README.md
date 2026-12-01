@@ -76,6 +76,11 @@ The AWS SDK is a Composer application dependency. Development tools go into
 Composer's development requirements or npm's development dependencies.
 Selecting Filament adds the dependency. Panel setup is a separate step.
 
+When Pint is installed, the command previews a shared `pint.json` and offers to
+create it if missing. Customized configs are shown as a diff. It also offers
+missing `lint` and `lint:check` Composer scripts, displaying any conflicting
+definitions for review. Existing script definitions, including `test`, are preserved.
+
 Use `php artisan hamforge:defaults --no-interaction` to preview without writing files.
 
 ## Changelog

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace LaravelDefaults\LaravelDefaults\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use LaravelDefaults\LaravelDefaults\Defaults\GitignoreDefaults;
 use LaravelDefaults\LaravelDefaults\Defaults\PackageDefaults;
+use LaravelDefaults\LaravelDefaults\Defaults\PintDefaults;
 use RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -28,6 +30,7 @@ class LaravelDefaultsCommand extends Command
         try {
             $this->reviewGitignore();
             $this->reviewPackages();
+            $this->reviewPint();
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -100,5 +103,38 @@ class LaravelDefaultsCommand extends Command
         );
 
         outro('Installed the selected packages.');
+    }
+
+    private function reviewPint(): void
+    {
+        $pint = new PintDefaults(base_path());
+
+        if (! $pint->available()) {
+            return;
+        }
+
+        $this->components->info('Laravel Pint');
+        $status = $pint->configStatus();
+        $this->table(['Configuration', 'Status'], [['pint.json', $status]]);
+
+        if ($status !== 'Matches default') {
+            $this->output->writeln($pint->configPreview($status), OutputInterface::OUTPUT_RAW);
+        }
+
+        if ($status === 'Missing' && $this->input->isInteractive() && confirm('Create pint.json?', default: false)) {
+            $pint->createConfig();
+            outro('Created pint.json.');
+        }
+
+        $original = File::get(base_path('composer.json'));
+        $review = $pint->reviewScripts($original);
+        $this->table(['Composer script', 'Status', 'Current', 'Default'], $review);
+
+        if (in_array('Missing', array_column($review, 1), true)
+            && $this->input->isInteractive()
+            && confirm('Add missing Pint scripts to composer.json?', default: false)) {
+            $pint->applyScripts($original);
+            outro('Added missing Pint scripts.');
+        }
     }
 }

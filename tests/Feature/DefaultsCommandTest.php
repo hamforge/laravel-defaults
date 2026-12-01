@@ -171,3 +171,72 @@ it('keeps npm from writing a second lockfile in a project using a different mana
 
     Process::assertNothingRan();
 });
+
+it('creates the shared Pint config and adds missing scripts without changing the existing test command', function () {
+    File::ensureDirectoryExists(base_path('vendor/bin'));
+    File::put(base_path('vendor/bin/pint'), '');
+    File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]},"require-dev":{"laravel/pint":"^1.27"}}');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->expectsConfirmation('Create pint.json?', 'yes')
+        ->expectsConfirmation('Add missing Pint scripts to composer.json?', 'yes')
+        ->assertSuccessful();
+
+    $config = File::get(base_path('pint.json'));
+    expect(json_decode($config, true))
+        ->toHaveKey('preset', 'laravel')
+        ->not->toHaveKey('notPath');
+
+    $manifest = File::get(base_path('composer.json'));
+    expect(json_decode($manifest, true)['scripts'])->toBe([
+        'test' => ['@php artisan test'],
+        'lint' => 'pint --parallel',
+        'lint:check' => 'pint --parallel --test',
+    ]);
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->assertSuccessful();
+
+    expect(File::get(base_path('pint.json')))->toBe($config)
+        ->and(File::get(base_path('composer.json')))->toBe($manifest);
+});
+
+it('previews a custom Pint config and conflicting script and fills only the missing script on apply', function () {
+    File::ensureDirectoryExists(base_path('vendor/bin'));
+    File::put(base_path('vendor/bin/pint'), '');
+    $config = '{"preset":"psr12"}';
+    $original = '{"scripts":{"lint":["npm run lint","pint --dirty"],"test":"@lint"}}';
+    File::put(base_path('pint.json'), $config);
+    File::put(base_path('composer.json'), $original);
+
+    expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
+    expect(Artisan::output())
+        ->toContain('Custom', 'psr12', 'Conflict', 'npm run lint', 'pint --parallel');
+    expect(File::get(base_path('pint.json')))->toBe($config)
+        ->and(File::get(base_path('composer.json')))->toBe($original);
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->expectsConfirmation('Add missing Pint scripts to composer.json?', 'yes')
+        ->assertSuccessful();
+
+    expect(File::get(base_path('pint.json')))->toBe($config)
+        ->and(json_decode(File::get(base_path('composer.json')), true)['scripts'])->toBe([
+            'lint' => ['npm run lint', 'pint --dirty'],
+            'test' => '@lint',
+            'lint:check' => 'pint --parallel --test',
+        ]);
+});
+
+it('does not offer Pint scripts when the executable is missing', function () {
+    File::put(base_path('composer.json'), '{"require-dev":{"laravel/pint":"^1.27"}}');
+
+    expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
+    expect(Artisan::output())->not->toContain('lint:check');
+    expect(File::exists(base_path('pint.json')))->toBeFalse();
+});
