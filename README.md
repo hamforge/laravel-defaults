@@ -61,7 +61,16 @@ php artisan vendor:publish --tag="laravel-defaults-assets"
 
 ## Usage
 
-<!-- Add a basic usage example here. -->
+Run `php artisan hamforge:defaults` from a Laravel application.
+
+The command previews `.gitignore` defaults for local and sensitive files,
+dependencies and generated output, editors and operating systems, and AI tooling.
+It appends the proposed rules by category after confirmation and preserves existing
+lines and explicit exceptions. It compares literal patterns, so an existing broader
+wildcard may already cover a proposed rule. The baseline leaves `.ai`,
+`.agents`, and `.github/skills` available for project-owned instructions.
+
+Use `php artisan hamforge:defaults --no-interaction` to preview without writing files.
 
 ## Changelog
 
