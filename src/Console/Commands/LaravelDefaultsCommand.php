@@ -6,9 +6,11 @@ namespace LaravelDefaults\LaravelDefaults\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use LaravelDefaults\LaravelDefaults\Defaults\ConfigDefault;
 use LaravelDefaults\LaravelDefaults\Defaults\GitignoreDefaults;
 use LaravelDefaults\LaravelDefaults\Defaults\PackageDefaults;
-use LaravelDefaults\LaravelDefaults\Defaults\PintDefaults;
+use LaravelDefaults\LaravelDefaults\Defaults\ScriptDefaults;
+use LaravelDefaults\LaravelDefaults\Defaults\ToolDefaults;
 use RuntimeException;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -30,7 +32,7 @@ class LaravelDefaultsCommand extends Command
         try {
             $this->reviewGitignore();
             $this->reviewPackages();
-            $this->reviewPint();
+            $this->reviewTools();
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -105,36 +107,72 @@ class LaravelDefaultsCommand extends Command
         outro('Installed the selected packages.');
     }
 
-    private function reviewPint(): void
+    private function reviewTools(): void
     {
-        $pint = new PintDefaults(base_path());
+        foreach (ToolDefaults::CATALOG as $name => $tool) {
+            $required = [$tool['manifest'], ...$tool['requires']];
 
-        if (! $pint->available()) {
-            return;
+            if (array_filter($required, ToolDefaults::projectHas(...)) !== $required) {
+                continue;
+            }
+
+            $this->components->info($name);
+            $path = base_path($tool['manifest']);
+            $original = File::get($path);
+
+            foreach ($tool['configs'] as $template => $alternatives) {
+                if ($template === '.prettierrc' && isset(json_decode($original)->prettier)) {
+                    $this->table(['Configuration', 'Status'], [['package.json#prettier', 'Custom']]);
+
+                    continue;
+                }
+
+                $this->reviewConfig($template, $alternatives);
+            }
+
+            $scripts = new ScriptDefaults($path, $tool['scripts']);
+            $review = $scripts->reviewScripts($original);
+            $this->table(
+                [$tool['manifest'] === 'composer.json' ? 'Composer script' : 'npm script', 'Status', 'Current', 'Default'],
+                $review,
+            );
+
+            $question = 'Add missing '.$name.' scripts to '.$tool['manifest'].'?';
+
+            if (in_array('Missing', array_column($review, 1), true)
+                && $this->input->isInteractive()
+                && confirm($question, default: false)) {
+                $scripts->applyScripts($original);
+                outro('Added missing '.$name.' scripts.');
+            }
+        }
+    }
+
+    /** @param list<string> $alternatives */
+    private function reviewConfig(string $template, array $alternatives): void
+    {
+        $filename = $template;
+        foreach ([$template, ...$alternatives] as $candidate) {
+            $path = base_path($candidate);
+
+            if (File::exists($path) || is_link($path)) {
+                $filename = $candidate;
+
+                break;
+            }
         }
 
-        $this->components->info('Laravel Pint');
-        $status = $pint->configStatus();
-        $this->table(['Configuration', 'Status'], [['pint.json', $status]]);
+        $config = new ConfigDefault(base_path(), $template, $filename);
+        $status = $config->configStatus();
+        $this->table(['Configuration', 'Status'], [[$filename, $status]]);
 
         if ($status !== 'Matches default') {
-            $this->output->writeln($pint->configPreview($status), OutputInterface::OUTPUT_RAW);
+            $this->output->writeln($config->configPreview($status), OutputInterface::OUTPUT_RAW);
         }
 
-        if ($status === 'Missing' && $this->input->isInteractive() && confirm('Create pint.json?', default: false)) {
-            $pint->createConfig();
-            outro('Created pint.json.');
-        }
-
-        $original = File::get(base_path('composer.json'));
-        $review = $pint->reviewScripts($original);
-        $this->table(['Composer script', 'Status', 'Current', 'Default'], $review);
-
-        if (in_array('Missing', array_column($review, 1), true)
-            && $this->input->isInteractive()
-            && confirm('Add missing Pint scripts to composer.json?', default: false)) {
-            $pint->applyScripts($original);
-            outro('Added missing Pint scripts.');
+        if ($status === 'Missing' && $this->input->isInteractive() && confirm('Create '.$filename.'?', default: false)) {
+            $config->createConfig();
+            outro('Created '.$filename.'.');
         }
     }
 }

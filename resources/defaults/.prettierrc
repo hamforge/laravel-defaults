@@ -1,0 +1,8 @@
+{
+    "plugins": ["prettier-plugin-tailwindcss"],
+    "bracketSameLine": false,
+    "printWidth": 120,
+    "semi": false,
+    "singleAttributePerLine": false,
+    "singleQuote": true
+}

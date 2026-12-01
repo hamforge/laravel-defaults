@@ -240,3 +240,87 @@ it('does not offer Pint scripts when the executable is missing', function () {
     expect(Artisan::output())->not->toContain('lint:check');
     expect(File::exists(base_path('pint.json')))->toBeFalse();
 });
+
+it('applies the remaining PHP and frontend tool defaults without replacing aggregate scripts', function () {
+    foreach ([
+        'vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon',
+        'vendor/bin/rector', 'vendor/driftingly/rector-laravel/composer.json',
+        'node_modules/.bin/eslint', 'node_modules/@eslint/js/package.json',
+        'node_modules/globals/package.json', 'node_modules/eslint-config-prettier/package.json',
+        'node_modules/.bin/prettier', 'node_modules/prettier-plugin-tailwindcss/package.json',
+    ] as $dependency) {
+        $path = base_path($dependency);
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, '');
+    }
+
+    File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]}}');
+    File::put(base_path('package.json'), '{"scripts":{"test":"node --test"}}');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->expectsConfirmation('Create phpstan.neon?', 'yes')
+        ->expectsConfirmation('Add missing Larastan scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Create rector.php?', 'yes')
+        ->expectsConfirmation('Add missing Rector scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Create eslint.config.mjs?', 'yes')
+        ->expectsConfirmation('Add missing ESLint scripts to package.json?', 'yes')
+        ->expectsConfirmation('Create .prettierrc?', 'yes')
+        ->expectsConfirmation('Create .prettierignore?', 'yes')
+        ->expectsConfirmation('Add missing Prettier scripts to package.json?', 'yes')
+        ->assertSuccessful();
+
+    foreach (['phpstan.neon', 'rector.php', 'eslint.config.mjs', '.prettierrc', '.prettierignore'] as $config) {
+        expect(File::isFile(base_path($config)))->toBeTrue();
+    }
+
+    expect(json_decode(File::get(base_path('composer.json')), true)['scripts'])
+        ->toMatchArray([
+            'test' => ['@php artisan test'],
+            'test:types' => 'phpstan --memory-limit=512M',
+            'refactor' => 'rector',
+            'test:refactor' => 'rector --dry-run',
+        ]);
+
+    $npm = json_decode(File::get(base_path('package.json')), true)['scripts'];
+    expect($npm['test'])->toBe('node --test')
+        ->and($npm['test:scripts'])->toStartWith('eslint ')
+        ->and($npm['lint'])->toStartWith('prettier --write ')
+        ->and($npm['test:web'])->toStartWith('prettier --check ');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->assertSuccessful();
+});
+
+it('recognizes alternate Larastan and embedded Prettier configs without creating competing files', function () {
+    foreach ([
+        'vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon',
+        'node_modules/.bin/prettier', 'node_modules/prettier-plugin-tailwindcss/package.json',
+    ] as $dependency) {
+        $path = base_path($dependency);
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, '');
+    }
+
+    File::put(base_path('composer.json'), '{}');
+    File::put(base_path('phpstan.neon.dist'), "parameters:\n    level: 5\n");
+    File::put(base_path('package.json'), '{"prettier":{"semi":true}}');
+
+    expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
+    expect(Artisan::output())->toContain('phpstan.neon.dist', 'level: 5', 'package.json#prettier');
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', [])
+        ->expectsConfirmation('Add missing Larastan scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Create .prettierignore?', 'yes')
+        ->expectsConfirmation('Add missing Prettier scripts to package.json?', 'yes')
+        ->assertSuccessful();
+
+    expect(File::exists(base_path('phpstan.neon')))->toBeFalse()
+        ->and(File::exists(base_path('.prettierrc')))->toBeFalse()
+        ->and(json_decode(File::get(base_path('package.json')), true)['prettier'])->toBe(['semi' => true]);
+});
