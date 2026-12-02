@@ -11,54 +11,16 @@
 </p>
 
 
+An interactive Artisan command for applying Hamforge's development defaults in new and existing Laravel apps.
+
+Built and maintained independently by [hamforge](https://hamforge.dev) in Australia.
 
 ## Installation
 
 Laravel Defaults requires Laravel 13 and PHP 8.5 or later in the PHP 8 series.
 
-You can install the package via Composer:
-
 ```bash
-composer require hamforge/laravel-defaults
-```
-
-You may publish all of the package's resources at once:
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults"
-```
-
-Or, you may publish each resource individually:
-
-### Publishing the Configuration File
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults-config"
-```
-
-### Publishing and Running the Migrations
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults-migrations"
-php artisan migrate
-```
-
-### Publishing the Views
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults-views"
-```
-
-### Publishing the Translations
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults-lang"
-```
-
-### Publishing the Public Assets
-
-```bash
-php artisan vendor:publish --tag="laravel-defaults-assets"
+composer require --dev hamforge/laravel-defaults
 ```
 
 ## Usage

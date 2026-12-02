@@ -92,10 +92,7 @@
         "laravel": {
             "providers": [
                 "LaravelDefaults\\LaravelDefaults\\LaravelDefaultsServiceProvider"
-            ],
-            "aliases": {
-                "LaravelDefaults": "LaravelDefaults\\LaravelDefaults\\Facades\\LaravelDefaults"
-            }
+            ]
         }
     },
     "config": {

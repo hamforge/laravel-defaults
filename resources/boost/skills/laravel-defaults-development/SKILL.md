@@ -1,7 +1,7 @@
 ---
 name: laravel-defaults-development
 description: >
-  Configure and apply the Laravel Defaults package in Laravel applications.
+  Review and apply Hamforge development defaults in a Laravel 13 application.
 license: MIT
 metadata:
   author: hamforge
@@ -9,33 +9,29 @@ metadata:
 
 # Laravel Defaults
 
-Use this skill when a Laravel application needs to integrate the Laravel Defaults package.
+Use this skill to review or apply Laravel Defaults in an application.
 
-## Primary Goal
+## Requirements
 
-- apply the `hamforge/laravel-defaults` package's public API in the smallest correct way
+- Laravel 13 and PHP 8.5 or later in the PHP 8 series.
+- Composer for PHP packages and npm for JavaScript dependencies.
 
 ## Workflow
 
-### 1. Inspect the Laravel app context
+1. If the package is missing and the user wants to install it, run `composer require --dev hamforge/laravel-defaults`.
+2. Run `php artisan hamforge:defaults --no-interaction` from the application's root to preview the available changes.
+3. Run `php artisan hamforge:defaults` in an interactive terminal to choose packages and confirm each proposed change.
+4. Review the resulting Git diff and run the checks for any tools the project adopted.
 
-- confirm the app is a Laravel project
-- inspect the target code paths where the package should be applied
-
-### 2. Apply the package's public API
-
-Document how to integrate Laravel Defaults here, replacing this placeholder with the integration steps for your package.
-
-## Rules, References, and Templates
-
-Read before executing:
-
-- no additional resource files for this skill
+The command can add missing `.gitignore` rules, install selected dependencies, and offer shared configs and scripts when the corresponding tools are installed. An existing custom config or conflicting script is shown for review. Applying the defaults preserves existing definitions.
 
 ## Examples
 
-- describe a representative integration scenario for Laravel Defaults
+- On a fresh project, preview optional packages, install the selected tools, then confirm which missing configs and scripts to add.
+- On an existing project, use the read-only preview to compare local tool configuration and scripts.
 
 ## Anti-patterns
 
-- do not document package internals here; keep the skill focused on adoption in Laravel apps
+- Treating a preview as authorization to install a package or edit the application.
+- Overwriting a customized config or repurposing a conflicting script without reviewing the project conventions.
+- Assuming dependency installation creates a Filament panel or grants panel access.
