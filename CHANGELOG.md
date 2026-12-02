@@ -1,5 +1,12 @@
 # Release Notes
 
+## v1.0.1 - 2026-12-02
+
+### Fixed
+
+- Preserve existing permissions when applying Composer and npm scripts, npm overrides, and .gitignore rules.
+- Create new .gitignore files without executable permissions.
+
 ## v1.0.0 - 2026-12-02
 
 ### Laravel Defaults v1.0.0
@@ -13,6 +20,7 @@ Install as a development dependency:
 
 ```bash
 composer require --dev hamforge/laravel-defaults
+
 
 ```
 ## Unreleased
