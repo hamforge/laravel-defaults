@@ -194,14 +194,16 @@ it('creates the shared Pint config and adds missing scripts without changing the
 
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
+    File::put(base_path('vendor/bin/rector'), '');
     File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]},"require-dev":{"laravel/pint":"^1.27"}}');
+    File::put(base_path('package.json'), '{"scripts":{"lint":"prettier --write resources"}}');
     chmod(base_path('composer.json'), 0644);
 
     $this->artisan('hamforge:defaults')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
         ->expectsQuestion('Which packages would you like to add?', [])
         ->expectsConfirmation('Create pint.json?', 'yes')
-        ->expectsConfirmation('Add missing Pint scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Add missing Composer workflow scripts to composer.json?', 'yes')
         ->assertSuccessful();
 
     $config = File::get(base_path('pint.json'));
@@ -215,8 +217,7 @@ it('creates the shared Pint config and adds missing scripts without changing the
     $manifest = File::get(base_path('composer.json'));
     expect(json_decode($manifest, true)['scripts'])->toBe([
         'test' => ['@php artisan test'],
-        'lint' => 'pint --parallel --blade',
-        'lint:check' => 'pint --parallel --blade --test',
+        'lint' => ['npm run lint', 'rector', 'pint --parallel --blade'],
     ]);
 
     $this->artisan('hamforge:defaults')
@@ -239,10 +240,12 @@ it('previews a custom Pint config and conflicting script and fills only the miss
 
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
+    File::put(base_path('vendor/bin/rector'), '');
     $config = '{"preset":"psr12"}';
     $original = '{"scripts":{"lint":["npm run lint","pint --dirty"],"test":"@lint"}}';
     File::put(base_path('pint.json'), $config);
     File::put(base_path('composer.json'), $original);
+    File::put(base_path('package.json'), '{"scripts":{"lint":"prettier --write resources","test":"node --test"}}');
 
     expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
     expect(Artisan::output())
@@ -253,14 +256,14 @@ it('previews a custom Pint config and conflicting script and fills only the miss
     $this->artisan('hamforge:defaults')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
         ->expectsQuestion('Which packages would you like to add?', [])
-        ->expectsConfirmation('Add missing Pint scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Add missing Composer workflow scripts to composer.json?', 'yes')
         ->assertSuccessful();
 
     expect(File::get(base_path('pint.json')))->toBe($config)
         ->and(json_decode(File::get(base_path('composer.json')), true)['scripts'])->toBe([
             'lint' => ['npm run lint', 'pint --dirty'],
             'test' => '@lint',
-            'lint:check' => 'pint --parallel --blade --test',
+            'test:lint' => ['npm run test', 'pint --parallel --blade --test', 'rector --dry-run'],
         ]);
 });
 
@@ -272,36 +275,39 @@ it('does not offer Pint scripts when the executable is missing', function () {
     expect(File::exists(base_path('pint.json')))->toBeFalse();
 });
 
-it('applies the remaining PHP and frontend tool defaults without replacing aggregate scripts', function () {
+it('applies the remaining PHP and frontend tool defaults using the Forge Composer workflow', function () {
+    Process::fake(['*pint*--help*' => Process::result(output: '  --blade  Format Blade files')]);
+
     foreach ([
-        'vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon',
+        'vendor/bin/pint', 'vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon',
         'vendor/bin/rector', 'vendor/driftingly/rector-laravel/composer.json',
         'vendor/bin/pest', 'vendor/pestphp/pest-plugin-type-coverage/composer.json',
         'node_modules/.bin/eslint', 'node_modules/@eslint/js/package.json',
         'node_modules/globals/package.json', 'node_modules/eslint-config-prettier/package.json',
-        'node_modules/.bin/prettier', 'node_modules/prettier-plugin-tailwindcss/package.json',
+        'node_modules/.bin/prettier', 'node_modules/prettier/package.json',
+        'node_modules/prettier-plugin-blade/package.json', 'node_modules/prettier-plugin-tailwindcss/package.json',
     ] as $dependency) {
         $path = base_path($dependency);
         File::ensureDirectoryExists(dirname($path));
         File::put($path, '');
     }
 
-    File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]}}');
+    File::put(base_path('composer.json'), '{}');
+    File::ensureDirectoryExists(base_path('tests/Browser'));
     File::put(base_path('package.json'), '{"scripts":{"test":"node --test"}}');
 
     $this->artisan('hamforge:defaults')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
         ->expectsQuestion('Which packages would you like to add?', [])
+        ->expectsConfirmation('Create pint.json?', 'yes')
         ->expectsConfirmation('Create phpstan.neon?', 'yes')
-        ->expectsConfirmation('Add missing Larastan scripts to composer.json?', 'yes')
         ->expectsConfirmation('Create rector.php?', 'yes')
-        ->expectsConfirmation('Add missing Rector scripts to composer.json?', 'yes')
-        ->expectsConfirmation('Add missing Pest type coverage scripts to composer.json?', 'yes')
         ->expectsConfirmation('Create eslint.config.mjs?', 'yes')
         ->expectsConfirmation('Add missing ESLint scripts to package.json?', 'yes')
         ->expectsConfirmation('Create .prettierrc?', 'yes')
         ->expectsConfirmation('Create .prettierignore?', 'yes')
         ->expectsConfirmation('Add missing Prettier scripts to package.json?', 'yes')
+        ->expectsConfirmation('Add missing Composer workflow scripts to composer.json?', 'yes')
         ->assertSuccessful();
 
     foreach (['phpstan.neon', 'rector.php', 'eslint.config.mjs', '.prettierrc', '.prettierignore'] as $config) {
@@ -309,12 +315,15 @@ it('applies the remaining PHP and frontend tool defaults without replacing aggre
     }
 
     expect(json_decode(File::get(base_path('composer.json')), true)['scripts'])
-        ->toMatchArray([
-            'test' => ['@php artisan test'],
+        ->toBe([
+            'lint' => ['npm run lint', 'rector', 'pint --parallel --blade'],
+            'test:type-coverage' => ['@putenv XDEBUG_MODE=off', 'pest --type-coverage --min=100 --memory-limit=512M'],
+            'test:lint' => ['npm run test', 'pint --parallel --blade --test', 'rector --dry-run'],
+            'test:unit' => ['@putenv XDEBUG_MODE=off', 'pest --parallel --exactly=100.0 --testsuite=Unit,Feature'],
             'test:types' => 'phpstan --memory-limit=512M',
-            'refactor' => 'rector',
-            'test:refactor' => 'rector --dry-run',
-            'test:type-coverage' => 'pest --type-coverage --memory-limit=512M',
+            'test:types:max' => 'phpstan --level=max --memory-limit=512M',
+            'test' => ['@test:type-coverage', '@test:unit', '@test:lint', '@test:types'],
+            'test:browser' => ['@putenv XDEBUG_MODE=off', 'pest tests/Browser'],
         ]);
 
     $npm = json_decode(File::get(base_path('package.json')), true)['scripts'];
@@ -349,9 +358,9 @@ it('recognizes alternate Larastan and embedded Prettier configs without creating
     $this->artisan('hamforge:defaults')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
         ->expectsQuestion('Which packages would you like to add?', [])
-        ->expectsConfirmation('Add missing Larastan scripts to composer.json?', 'yes')
         ->expectsConfirmation('Create .prettierignore?', 'yes')
         ->expectsConfirmation('Add missing Prettier scripts to package.json?', 'yes')
+        ->expectsConfirmation('Add missing Composer workflow scripts to composer.json?', 'yes')
         ->assertSuccessful();
 
     expect(File::exists(base_path('phpstan.neon')))->toBeFalse()
@@ -363,6 +372,8 @@ it('keeps the Pint config available but skips Blade scripts without their prereq
     Process::fake(['*pint*--help*' => Process::result(output: '  --parallel  Run in parallel')]);
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
+    File::put(base_path('vendor/bin/rector'), '');
+    File::put(base_path('package.json'), '{"scripts":{"lint":"prettier --write resources","test":"node --test"}}');
     File::put(base_path('composer.json'), '{"require-dev":{"laravel/pint":"^1.27"}}');
 
     if ($hasPlugins) {
@@ -375,8 +386,8 @@ it('keeps the Pint config available but skips Blade scripts without their prereq
 
     expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
     expect(Artisan::output())
-        ->toContain('pint.json', 'Pint scripts require support for --blade')
-        ->not->toContain('lint:check');
+        ->toContain('pint.json')
+        ->not->toContain('test:lint', 'pint --parallel --blade');
 })->with([false, true]);
 
 it('adds the scoped Typography override before npm resolves the install', function () {

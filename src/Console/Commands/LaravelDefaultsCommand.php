@@ -33,6 +33,10 @@ class LaravelDefaultsCommand extends Command
             $this->reviewGitignore();
             $this->reviewPackages();
             $this->reviewTools();
+
+            if (ToolDefaults::projectHas('composer.json')) {
+                $this->reviewScripts('Composer workflow', 'composer.json', ToolDefaults::composerScripts());
+            }
         } catch (RuntimeException $exception) {
             $this->components->error($exception->getMessage());
 
@@ -138,27 +142,33 @@ class LaravelDefaultsCommand extends Command
                 $this->reviewConfig($template, $alternatives);
             }
 
-            if ($name === 'Pint' && ! ToolDefaults::pintCanFormatBlade()) {
-                $this->components->info('Pint scripts require support for --blade and installed npm packages: prettier, prettier-plugin-blade, and prettier-plugin-tailwindcss.');
+            $this->reviewScripts($name, $tool['manifest'], $tool['scripts']);
+        }
+    }
 
-                continue;
-            }
+    /** @param array<string, string|list<string>> $defaults */
+    private function reviewScripts(string $name, string $manifest, array $defaults): void
+    {
+        if ($defaults === []) {
+            return;
+        }
 
-            $scripts = new ScriptDefaults($path, $tool['scripts']);
-            $review = $scripts->reviewScripts($original);
-            $this->table(
-                [$tool['manifest'] === 'composer.json' ? 'Composer script' : 'npm script', 'Status', 'Current', 'Default'],
-                $review,
-            );
+        $path = base_path($manifest);
+        $original = File::get($path);
+        $scripts = new ScriptDefaults($path, $defaults);
+        $review = $scripts->reviewScripts($original);
+        $this->table(
+            [$manifest === 'composer.json' ? 'Composer script' : 'npm script', 'Status', 'Current', 'Default'],
+            $review,
+        );
 
-            $question = 'Add missing '.$name.' scripts to '.$tool['manifest'].'?';
+        $question = 'Add missing '.$name.' scripts to '.$manifest.'?';
 
-            if (in_array('Missing', array_column($review, 1), true)
-                && $this->input->isInteractive()
-                && confirm($question, default: false)) {
-                $scripts->applyScripts($original);
-                outro('Added missing '.$name.' scripts.');
-            }
+        if (in_array('Missing', array_column($review, 1), true)
+            && $this->input->isInteractive()
+            && confirm($question, default: false)) {
+            $scripts->applyScripts($original);
+            outro('Added missing '.$name.' scripts.');
         }
     }
 

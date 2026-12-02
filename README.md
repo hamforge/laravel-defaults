@@ -50,17 +50,18 @@ alternate filenames and Prettier settings in `package.json` are recognized.
 
 | Tool | Config | Scripts |
 | --- | --- | --- |
-| Pint | `pint.json` | Composer `lint`, `lint:check` |
-| Larastan | `phpstan.neon` | Composer `test:types`, `test:types:max` |
-| Rector | `rector.php` | Composer `refactor`, `test:refactor` |
-| Pest type coverage | — | Composer `test:type-coverage` |
+| Pint | `pint.json` | — |
+| Larastan | `phpstan.neon` | — |
+| Rector | `rector.php` | — |
 | ESLint | `eslint.config.mjs` | npm `test:scripts` |
 | Prettier | `.prettierrc`, `.prettierignore` | npm `lint`, `test:web` |
 
-The Pint scripts format Blade with `--blade`. They are offered when Pint supports
-that flag and `prettier`, `prettier-plugin-blade`, and
-`prettier-plugin-tailwindcss` are installed. The Pint config can still be added
-without these frontend dependencies.
+The shared Forge Composer workflow offers `lint`, `test:type-coverage`,
+`test:lint`, `test:unit`, `test:types`, `test:types:max`, and `test`.
+Each script is offered once its tools and any npm scripts it calls are available.
+The workflow also offers `test:browser` when `tests/Browser` exists.
+Blade linting requires a Pint version that supports `--blade` and the
+Prettier, Blade, and Tailwind CSS npm packages.
 
 Existing script definitions, including aggregate `test` commands, are preserved.
 When a script conflicts, the preview shows its current and proposed definitions.
