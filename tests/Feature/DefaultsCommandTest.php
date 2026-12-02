@@ -26,6 +26,8 @@ it('creates a missing ignore file and proposes no changes on its next run', func
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'yes')
         ->assertSuccessful();
 
+    expect(fileperms(base_path('.gitignore')) & 0111)->toBe(0);
+
     $expected = File::get(base_path('.gitignore'));
     expect($expected)
         ->toContain("*.pem\n", "/node_modules\n", "/.vscode\n", "/.mcp.json\n", "junie/\n")
@@ -42,11 +44,15 @@ it('preserves existing rules, comments, line endings, and explicit exceptions', 
     $original = "# Local rules\r\n/vendor\r\nAGENTS.md\r\n/boost.json\r\n!/boost.json";
     $path = base_path('.gitignore');
     File::put($path, $original);
+    chmod($path, 0640);
 
     $this->artisan('hamforge:defaults')
         ->expectsOutputToContain('Explicit exception')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'yes')
         ->assertSuccessful();
+
+    clearstatcache(true, $path);
+    expect(fileperms($path) & 0777)->toBe(0640);
 
     $updated = File::get($path);
     expect($updated)
@@ -189,6 +195,7 @@ it('creates the shared Pint config and adds missing scripts without changing the
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
     File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]},"require-dev":{"laravel/pint":"^1.27"}}');
+    chmod(base_path('composer.json'), 0644);
 
     $this->artisan('hamforge:defaults')
         ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
@@ -201,6 +208,9 @@ it('creates the shared Pint config and adds missing scripts without changing the
     expect(json_decode($config, true))
         ->toHaveKey('preset', 'laravel')
         ->not->toHaveKey('notPath');
+
+    clearstatcache(true, base_path('composer.json'));
+    expect(fileperms(base_path('composer.json')) & 0777)->toBe(0644);
 
     $manifest = File::get(base_path('composer.json'));
     expect(json_decode($manifest, true)['scripts'])->toBe([
@@ -372,7 +382,10 @@ it('keeps the Pint config available but skips Blade scripts without their prereq
 it('adds the scoped Typography override before npm resolves the install', function () {
     $path = base_path('package.json');
     File::put($path, '{"overrides":{"eslint":{"minimatch":"11.0.1"},"@tailwindcss/typography":{".":"^0.5.20"}}}');
+    chmod($path, 0640);
     Process::fake(function (PendingProcess $process) use ($path) {
+        clearstatcache(true, $path);
+        expect(fileperms($path) & 0777)->toBe(0640);
         expect($process->command)->toBe(['npm', 'install', '--save-dev', '@tailwindcss/typography']);
         expect(json_decode(File::get($path), true)['overrides'])->toBe([
             'eslint' => ['minimatch' => '11.0.1'],

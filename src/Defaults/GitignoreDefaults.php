@@ -85,7 +85,7 @@ final class GitignoreDefaults
             $contents .= '# Hamforge defaults: '.$group.$newline.implode($newline, $rules).$newline;
         }
 
-        File::replace($this->path, $contents);
+        ProjectFile::replace($this->path, $contents);
     }
 
     /**

@@ -142,7 +142,7 @@ final class PackageDefaults
                 $path = $this->directory.'/package.json';
 
                 if ($override !== null && ! is_link($path) && File::isFile($path) && File::get($path) === $override[1]) {
-                    File::replace($path, $override[0]);
+                    ProjectFile::replace($path, $override[0]);
                 }
 
                 throw $exception;
@@ -190,7 +190,7 @@ final class PackageDefaults
         $overrides->{self::TYPOGRAPHY} = $typography;
         $manifest->overrides = $overrides;
         $updated = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";
-        File::replace($path, $updated);
+        ProjectFile::replace($path, $updated);
 
         return [$original, $updated];
     }

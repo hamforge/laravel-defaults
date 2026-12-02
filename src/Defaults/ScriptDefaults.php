@@ -55,7 +55,7 @@ final class ScriptDefaults
         }
 
         $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        File::replace($path, $json."\n");
+        ProjectFile::replace($path, $json."\n");
     }
 
     private function manifest(string $original): stdClass
