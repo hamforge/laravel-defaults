@@ -1,6 +1,7 @@
 laravel: '@testbench'
 
 providers:
+  - LaravelDefaults\LaravelDefaults\LaravelDefaultsServiceProvider
   # - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:
