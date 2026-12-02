@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use JsonException;
 use RuntimeException;
+use stdClass;
+use Throwable;
 
 final class PackageDefaults
 {
@@ -30,9 +32,15 @@ final class PackageDefaults
         ],
     ];
 
+    public const string TYPOGRAPHY = '@tailwindcss/typography';
+
+    private const string TYPOGRAPHY_PARSER = 'postcss-selector-parser';
+
+    private const string TYPOGRAPHY_PARSER_VERSION = '6.1.5';
+
     private const array NPM = [
         '@eslint/js',
-        '@tailwindcss/typography',
+        self::TYPOGRAPHY,
         'eslint',
         'eslint-config-prettier',
         'globals',
@@ -117,15 +125,74 @@ final class PackageDefaults
                 continue;
             }
 
-            $result = Process::path($this->directory)->forever()->run(
-                [...$prefix, ...array_values($names)],
-                fn (string $type, string $chunk) => $output($chunk),
-            );
+            $override = $prefix[0] === 'npm' && in_array(self::TYPOGRAPHY, $names, true)
+                ? $this->addTypographyOverride()
+                : null;
 
-            if ($result->failed()) {
-                throw new RuntimeException($prefix[0].' failed while installing '.implode(', ', $names).'. Review its output above.');
+            try {
+                $result = Process::path($this->directory)->forever()->run(
+                    [...$prefix, ...array_values($names)],
+                    fn (string $type, string $chunk) => $output($chunk),
+                );
+
+                if ($result->failed()) {
+                    throw new RuntimeException($prefix[0].' failed while installing '.implode(', ', $names).'. Review its output above.');
+                }
+            } catch (Throwable $exception) {
+                $path = $this->directory.'/package.json';
+
+                if ($override !== null && ! is_link($path) && File::isFile($path) && File::get($path) === $override[1]) {
+                    File::replace($path, $override[0]);
+                }
+
+                throw $exception;
             }
         }
+    }
+
+    /** @return array{string, string}|null */
+    private function addTypographyOverride(): ?array
+    {
+        $path = $this->directory.'/package.json';
+
+        if (is_link($path) || ! File::isFile($path)) {
+            throw new RuntimeException('A regular package.json is required to add the Typography override.');
+        }
+
+        $original = File::get($path);
+        $manifest = json_decode($original);
+
+        if (! $manifest instanceof stdClass) {
+            throw new RuntimeException('package.json must contain a JSON object.');
+        }
+
+        $overrides = $manifest->overrides ?? new stdClass;
+
+        if (! $overrides instanceof stdClass) {
+            throw new RuntimeException('package.json overrides must contain a JSON object.');
+        }
+
+        $typography = $overrides->{self::TYPOGRAPHY} ?? new stdClass;
+
+        if (is_string($typography)) {
+            $typography = (object) ['.' => $typography];
+        }
+
+        if (! $typography instanceof stdClass) {
+            throw new RuntimeException('The existing Typography override could not be merged.');
+        }
+
+        if (property_exists($typography, self::TYPOGRAPHY_PARSER)) {
+            return null;
+        }
+
+        $typography->{self::TYPOGRAPHY_PARSER} = self::TYPOGRAPHY_PARSER_VERSION;
+        $overrides->{self::TYPOGRAPHY} = $typography;
+        $manifest->overrides = $overrides;
+        $updated = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)."\n";
+        File::replace($path, $updated);
+
+        return [$original, $updated];
     }
 
     private function status(bool $declared, bool $resolved): string

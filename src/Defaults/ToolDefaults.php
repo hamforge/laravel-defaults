@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace LaravelDefaults\LaravelDefaults\Defaults;
 
+use Illuminate\Support\Facades\Process;
+
 final class ToolDefaults
 {
     public const array CATALOG = [
@@ -11,7 +13,7 @@ final class ToolDefaults
             'manifest' => 'composer.json',
             'requires' => ['vendor/bin/pint'],
             'configs' => ['pint.json' => []],
-            'scripts' => ['lint' => 'pint --parallel', 'lint:check' => 'pint --parallel --test'],
+            'scripts' => ['lint' => 'pint --parallel --blade', 'lint:check' => 'pint --parallel --blade --test'],
         ],
         'Larastan' => [
             'manifest' => 'composer.json',
@@ -27,6 +29,12 @@ final class ToolDefaults
             'requires' => ['vendor/bin/rector', 'vendor/driftingly/rector-laravel/composer.json'],
             'configs' => ['rector.php' => []],
             'scripts' => ['refactor' => 'rector', 'test:refactor' => 'rector --dry-run'],
+        ],
+        'Pest type coverage' => [
+            'manifest' => 'composer.json',
+            'requires' => ['vendor/bin/pest', 'vendor/pestphp/pest-plugin-type-coverage/composer.json'],
+            'configs' => [],
+            'scripts' => ['test:type-coverage' => 'pest --type-coverage --memory-limit=512M'],
         ],
         'ESLint' => [
             'manifest' => 'package.json',
@@ -60,6 +68,23 @@ final class ToolDefaults
             ],
         ],
     ];
+
+    public static function pintCanFormatBlade(): bool
+    {
+        $dependencies = [
+            'node_modules/prettier/package.json',
+            'node_modules/prettier-plugin-blade/package.json',
+            'node_modules/prettier-plugin-tailwindcss/package.json',
+        ];
+
+        if (array_filter($dependencies, self::projectHas(...)) !== $dependencies) {
+            return false;
+        }
+
+        $help = Process::path(base_path())->run([PHP_BINARY, base_path('vendor/bin/pint'), '--help']);
+
+        return $help->successful() && str_contains($help->output(), '--blade');
+    }
 
     public static function projectHas(string $relativePath): bool
     {

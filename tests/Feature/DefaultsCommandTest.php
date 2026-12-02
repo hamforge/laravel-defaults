@@ -173,6 +173,14 @@ it('keeps npm from writing a second lockfile in a project using a different mana
 });
 
 it('creates the shared Pint config and adds missing scripts without changing the existing test command', function () {
+    Process::fake(['*pint*--help*' => Process::result(output: '  --blade  Format Blade files'), '*' => Process::result()]);
+
+    foreach (['prettier', 'prettier-plugin-blade', 'prettier-plugin-tailwindcss'] as $dependency) {
+        $path = base_path('node_modules/'.$dependency.'/package.json');
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, '{}');
+    }
+
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
     File::put(base_path('composer.json'), '{"scripts":{"test":["@php artisan test"]},"require-dev":{"laravel/pint":"^1.27"}}');
@@ -192,8 +200,8 @@ it('creates the shared Pint config and adds missing scripts without changing the
     $manifest = File::get(base_path('composer.json'));
     expect(json_decode($manifest, true)['scripts'])->toBe([
         'test' => ['@php artisan test'],
-        'lint' => 'pint --parallel',
-        'lint:check' => 'pint --parallel --test',
+        'lint' => 'pint --parallel --blade',
+        'lint:check' => 'pint --parallel --blade --test',
     ]);
 
     $this->artisan('hamforge:defaults')
@@ -206,6 +214,14 @@ it('creates the shared Pint config and adds missing scripts without changing the
 });
 
 it('previews a custom Pint config and conflicting script and fills only the missing script on apply', function () {
+    Process::fake(['*pint*--help*' => Process::result(output: '  --blade  Format Blade files'), '*' => Process::result()]);
+
+    foreach (['prettier', 'prettier-plugin-blade', 'prettier-plugin-tailwindcss'] as $dependency) {
+        $path = base_path('node_modules/'.$dependency.'/package.json');
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, '{}');
+    }
+
     File::ensureDirectoryExists(base_path('vendor/bin'));
     File::put(base_path('vendor/bin/pint'), '');
     $config = '{"preset":"psr12"}';
@@ -215,7 +231,7 @@ it('previews a custom Pint config and conflicting script and fills only the miss
 
     expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
     expect(Artisan::output())
-        ->toContain('Custom', 'psr12', 'Conflict', 'npm run lint', 'pint --parallel');
+        ->toContain('Custom', 'psr12', 'Conflict', 'npm run lint', 'pint --parallel --blade');
     expect(File::get(base_path('pint.json')))->toBe($config)
         ->and(File::get(base_path('composer.json')))->toBe($original);
 
@@ -229,7 +245,7 @@ it('previews a custom Pint config and conflicting script and fills only the miss
         ->and(json_decode(File::get(base_path('composer.json')), true)['scripts'])->toBe([
             'lint' => ['npm run lint', 'pint --dirty'],
             'test' => '@lint',
-            'lint:check' => 'pint --parallel --test',
+            'lint:check' => 'pint --parallel --blade --test',
         ]);
 });
 
@@ -245,6 +261,7 @@ it('applies the remaining PHP and frontend tool defaults without replacing aggre
     foreach ([
         'vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon',
         'vendor/bin/rector', 'vendor/driftingly/rector-laravel/composer.json',
+        'vendor/bin/pest', 'vendor/pestphp/pest-plugin-type-coverage/composer.json',
         'node_modules/.bin/eslint', 'node_modules/@eslint/js/package.json',
         'node_modules/globals/package.json', 'node_modules/eslint-config-prettier/package.json',
         'node_modules/.bin/prettier', 'node_modules/prettier-plugin-tailwindcss/package.json',
@@ -264,6 +281,7 @@ it('applies the remaining PHP and frontend tool defaults without replacing aggre
         ->expectsConfirmation('Add missing Larastan scripts to composer.json?', 'yes')
         ->expectsConfirmation('Create rector.php?', 'yes')
         ->expectsConfirmation('Add missing Rector scripts to composer.json?', 'yes')
+        ->expectsConfirmation('Add missing Pest type coverage scripts to composer.json?', 'yes')
         ->expectsConfirmation('Create eslint.config.mjs?', 'yes')
         ->expectsConfirmation('Add missing ESLint scripts to package.json?', 'yes')
         ->expectsConfirmation('Create .prettierrc?', 'yes')
@@ -281,6 +299,7 @@ it('applies the remaining PHP and frontend tool defaults without replacing aggre
             'test:types' => 'phpstan --memory-limit=512M',
             'refactor' => 'rector',
             'test:refactor' => 'rector --dry-run',
+            'test:type-coverage' => 'pest --type-coverage --memory-limit=512M',
         ]);
 
     $npm = json_decode(File::get(base_path('package.json')), true)['scripts'];
@@ -323,4 +342,77 @@ it('recognizes alternate Larastan and embedded Prettier configs without creating
     expect(File::exists(base_path('phpstan.neon')))->toBeFalse()
         ->and(File::exists(base_path('.prettierrc')))->toBeFalse()
         ->and(json_decode(File::get(base_path('package.json')), true)['prettier'])->toBe(['semi' => true]);
+});
+
+it('keeps the Pint config available but skips Blade scripts without their prerequisites', function (bool $hasPlugins) {
+    Process::fake(['*pint*--help*' => Process::result(output: '  --parallel  Run in parallel')]);
+    File::ensureDirectoryExists(base_path('vendor/bin'));
+    File::put(base_path('vendor/bin/pint'), '');
+    File::put(base_path('composer.json'), '{"require-dev":{"laravel/pint":"^1.27"}}');
+
+    if ($hasPlugins) {
+        foreach (['prettier', 'prettier-plugin-blade', 'prettier-plugin-tailwindcss'] as $dependency) {
+            $path = base_path('node_modules/'.$dependency.'/package.json');
+            File::ensureDirectoryExists(dirname($path));
+            File::put($path, '{}');
+        }
+    }
+
+    expect(Artisan::call('hamforge:defaults', ['--no-interaction' => true]))->toBe(0);
+    expect(Artisan::output())
+        ->toContain('pint.json', 'Pint scripts require support for --blade')
+        ->not->toContain('lint:check');
+})->with([false, true]);
+
+it('adds the scoped Typography override before npm resolves the install', function () {
+    $path = base_path('package.json');
+    File::put($path, '{"overrides":{"eslint":{"minimatch":"11.0.1"},"@tailwindcss/typography":{".":"^0.5.20"}}}');
+    Process::fake(function (PendingProcess $process) use ($path) {
+        expect($process->command)->toBe(['npm', 'install', '--save-dev', '@tailwindcss/typography']);
+        expect(json_decode(File::get($path), true)['overrides'])->toBe([
+            'eslint' => ['minimatch' => '11.0.1'],
+            '@tailwindcss/typography' => ['.' => '^0.5.20', 'postcss-selector-parser' => '6.1.5'],
+        ]);
+
+        return Process::result();
+    });
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['@tailwindcss/typography'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->assertSuccessful();
+
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command === ['npm', 'install', '--save-dev', '@tailwindcss/typography']);
+});
+
+it('preserves an existing scoped Typography parser override', function () {
+    Process::fake();
+    $path = base_path('package.json');
+    $original = '{"overrides":{"@tailwindcss/typography":{"postcss-selector-parser":"^6.1.5"}}}';
+    File::put($path, $original);
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['@tailwindcss/typography'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->assertSuccessful();
+
+    expect(File::get($path))->toBe($original);
+});
+
+it('restores the original manifest when npm fails without changing it', function () {
+    Process::fake(['*npm*' => Process::result(exitCode: 1)]);
+    $path = base_path('package.json');
+    $original = '{"name":"example"}';
+    File::put($path, $original);
+
+    $this->artisan('hamforge:defaults')
+        ->expectsConfirmation('Add the proposed .gitignore rules?', 'no')
+        ->expectsQuestion('Which packages would you like to add?', ['@tailwindcss/typography'])
+        ->expectsConfirmation('Install the selected packages?', 'yes')
+        ->expectsOutputToContain('npm failed while installing @tailwindcss/typography')
+        ->assertFailed();
+
+    expect(File::get($path))->toBe($original);
 });

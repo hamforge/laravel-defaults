@@ -95,7 +95,15 @@ class LaravelDefaultsCommand extends Command
 
         $selected = array_values(array_intersect(array_keys($choices), multiselect('Which packages would you like to add?', $choices)));
 
-        if ($selected === [] || ! confirm('Install the selected packages?', default: false)) {
+        if ($selected === []) {
+            return;
+        }
+
+        if (in_array(PackageDefaults::TYPOGRAPHY, $selected, true)) {
+            $this->components->info('Typography will add a scoped postcss-selector-parser override if the project has none.');
+        }
+
+        if (! confirm('Install the selected packages?', default: false)) {
             return;
         }
 
@@ -128,6 +136,12 @@ class LaravelDefaultsCommand extends Command
                 }
 
                 $this->reviewConfig($template, $alternatives);
+            }
+
+            if ($name === 'Pint' && ! ToolDefaults::pintCanFormatBlade()) {
+                $this->components->info('Pint scripts require support for --blade and installed npm packages: prettier, prettier-plugin-blade, and prettier-plugin-tailwindcss.');
+
+                continue;
             }
 
             $scripts = new ScriptDefaults($path, $tool['scripts']);

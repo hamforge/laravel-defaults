@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\CodingStyle\Rector\ClassMethod\MakeInheritedMethodVisibilitySameAsParentRector;
+use Rector\CodingStyle\Rector\Use_\SeparateMultiUseImportsRector;
 use Rector\Config\RectorConfig;
 use RectorLaravel\Set\LaravelSetList;
 
@@ -39,6 +40,7 @@ return RectorConfig::configure()
     ])
     ->withSkip([
         MakeInheritedMethodVisibilitySameAsParentRector::class,
+        SeparateMultiUseImportsRector::class,
     ])
     ->withPreparedSets(
         deadCode: true,

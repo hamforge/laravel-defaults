@@ -75,6 +75,10 @@ resolved through the lockfile, or missing. Select the packages to add, then conf
 The AWS SDK is a Composer application dependency. Development tools go into
 Composer's development requirements or npm's development dependencies.
 Selecting Filament adds the dependency. Panel setup is a separate step.
+When installing Tailwind Typography, Laravel Defaults adds a scoped npm override
+for `postcss-selector-parser` 6.1.5 to address
+[GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf).
+An existing scoped parser override is preserved.
 
 When the corresponding tools are installed, the command offers their missing
 configuration files and scripts. Customized configs are shown for review, and
@@ -85,8 +89,14 @@ alternate filenames and Prettier settings in `package.json` are recognized.
 | Pint | `pint.json` | Composer `lint`, `lint:check` |
 | Larastan | `phpstan.neon` | Composer `test:types`, `test:types:max` |
 | Rector | `rector.php` | Composer `refactor`, `test:refactor` |
+| Pest type coverage | — | Composer `test:type-coverage` |
 | ESLint | `eslint.config.mjs` | npm `test:scripts` |
 | Prettier | `.prettierrc`, `.prettierignore` | npm `lint`, `test:web` |
+
+The Pint scripts format Blade with `--blade`. They are offered when Pint supports
+that flag and `prettier`, `prettier-plugin-blade`, and
+`prettier-plugin-tailwindcss` are installed. The Pint config can still be added
+without these frontend dependencies.
 
 Existing script definitions, including aggregate `test` commands, are preserved.
 When a script conflicts, the preview shows its current and proposed definitions.
