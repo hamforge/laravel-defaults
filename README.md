@@ -14,7 +14,7 @@
 
 ## Installation
 
-Laravel Defaults requires PHP 8.5.
+Laravel Defaults requires Laravel 13 and PHP 8.5 or later in the PHP 8 series.
 
 You can install the package via Composer:
 
