@@ -110,7 +110,13 @@ it('reports declared, transitive, and missing catalog packages without installin
 });
 
 it('installs selected packages in their correct scopes after confirmation', function () {
-    Process::fake();
+    $commands = [];
+    Process::fake(function (PendingProcess $process) use (&$commands) {
+        expect($process->path)->toBe(base_path());
+        $commands[] = $process->command;
+
+        return Process::result();
+    });
     File::put(base_path('composer.json'), '{}');
     File::put(base_path('package.json'), '{}');
 
@@ -121,11 +127,10 @@ it('installs selected packages in their correct scopes after confirmation', func
         ->expectsOutputToContain('Installed the selected packages.')
         ->assertSuccessful();
 
-    Process::assertRanInOrder([
-        fn (PendingProcess $process): bool => $process->path === base_path()
-            && $process->command === ['composer', 'require', '--no-interaction', 'aws/aws-sdk-php'],
-        fn (PendingProcess $process): bool => $process->command === ['composer', 'require', '--dev', '--no-interaction', 'larastan/larastan'],
-        fn (PendingProcess $process): bool => $process->command === ['npm', 'install', '--save-dev', 'eslint'],
+    expect($commands)->toBe([
+        ['composer', 'require', '--no-interaction', 'aws/aws-sdk-php'],
+        ['composer', 'require', '--dev', '--no-interaction', 'larastan/larastan'],
+        ['npm', 'install', '--save-dev', 'eslint'],
     ]);
 });
 

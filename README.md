@@ -14,6 +14,8 @@
 
 ## Installation
 
+Laravel Defaults requires PHP 8.5.
+
 You can install the package via Composer:
 
 ```bash
