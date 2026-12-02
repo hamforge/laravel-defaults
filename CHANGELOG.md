@@ -1,5 +1,13 @@
 # Release Notes
 
+## v1.0.2 - 2026-12-02
+
+### Fixed
+
+- Align the Composer defaults with the shared SportForge and RankForge lint and test workflow.
+- Remove the standalone Pint and Rector shortcuts from the offered defaults.
+- Offer only missing scripts with available prerequisites. Keep existing project scripts and offer the browser script when a browser test directory exists.
+
 ## v1.0.1 - 2026-12-02
 
 ### Fixed
@@ -20,6 +28,7 @@ Install as a development dependency:
 
 ```bash
 composer require --dev hamforge/laravel-defaults
+
 
 
 ```
