@@ -13,28 +13,19 @@ final class ToolDefaults
             'manifest' => 'composer.json',
             'requires' => ['vendor/bin/pint'],
             'configs' => ['pint.json' => []],
-            'scripts' => ['lint' => 'pint --parallel --blade', 'lint:check' => 'pint --parallel --blade --test'],
+            'scripts' => [],
         ],
         'Larastan' => [
             'manifest' => 'composer.json',
             'requires' => ['vendor/bin/phpstan', 'vendor/larastan/larastan/extension.neon'],
             'configs' => ['phpstan.neon' => ['phpstan.neon.dist', 'phpstan.dist.neon']],
-            'scripts' => [
-                'test:types' => 'phpstan --memory-limit=512M',
-                'test:types:max' => 'phpstan --level=max --memory-limit=512M',
-            ],
+            'scripts' => [],
         ],
         'Rector' => [
             'manifest' => 'composer.json',
             'requires' => ['vendor/bin/rector', 'vendor/driftingly/rector-laravel/composer.json'],
             'configs' => ['rector.php' => []],
-            'scripts' => ['refactor' => 'rector', 'test:refactor' => 'rector --dry-run'],
-        ],
-        'Pest type coverage' => [
-            'manifest' => 'composer.json',
-            'requires' => ['vendor/bin/pest', 'vendor/pestphp/pest-plugin-type-coverage/composer.json'],
-            'configs' => [],
-            'scripts' => ['test:type-coverage' => 'pest --type-coverage --memory-limit=512M'],
+            'scripts' => [],
         ],
         'ESLint' => [
             'manifest' => 'package.json',
@@ -69,7 +60,52 @@ final class ToolDefaults
         ],
     ];
 
-    public static function pintCanFormatBlade(): bool
+    /**
+     * @return array<string, string|list<string>>
+     */
+    public static function composerScripts(): array
+    {
+        $npm = self::projectHas('package.json') ? json_decode(file_get_contents(base_path('package.json')) ?: '') : null;
+        $composer = json_decode(file_get_contents(base_path('composer.json')) ?: '');
+        $hasPest = self::projectHas('vendor/bin/pest');
+        $hasBladeLint = self::projectHas('vendor/bin/rector') && self::projectHas('vendor/bin/pint') && self::pintCanFormatBlade();
+        $scripts = [];
+
+        if ($hasBladeLint && isset($npm->scripts->lint)) {
+            $scripts['lint'] = ['npm run lint', 'rector', 'pint --parallel --blade'];
+        }
+
+        if ($hasPest && self::projectHas('vendor/pestphp/pest-plugin-type-coverage/composer.json')) {
+            $scripts['test:type-coverage'] = ['@putenv XDEBUG_MODE=off', 'pest --type-coverage --min=100 --memory-limit=512M'];
+        }
+
+        if ($hasBladeLint && isset($npm->scripts->test)) {
+            $scripts['test:lint'] = ['npm run test', 'pint --parallel --blade --test', 'rector --dry-run'];
+        }
+
+        if ($hasPest) {
+            $scripts['test:unit'] = ['@putenv XDEBUG_MODE=off', 'pest --parallel --exactly=100.0 --testsuite=Unit,Feature'];
+        }
+
+        if (self::projectHas('vendor/bin/phpstan')) {
+            $scripts['test:types'] = 'phpstan --memory-limit=512M';
+            $scripts['test:types:max'] = 'phpstan --level=max --memory-limit=512M';
+        }
+
+        $checks = ['test:type-coverage', 'test:unit', 'test:lint', 'test:types'];
+
+        if (array_all($checks, fn (string $name): bool => isset($scripts[$name]) || isset($composer->scripts->{$name}))) {
+            $scripts['test'] = array_map(fn (string $name): string => '@'.$name, $checks);
+        }
+
+        if ($hasPest && is_dir(base_path('tests/Browser'))) {
+            $scripts['test:browser'] = ['@putenv XDEBUG_MODE=off', 'pest tests/Browser'];
+        }
+
+        return $scripts;
+    }
+
+    private static function pintCanFormatBlade(): bool
     {
         $dependencies = [
             'node_modules/prettier/package.json',

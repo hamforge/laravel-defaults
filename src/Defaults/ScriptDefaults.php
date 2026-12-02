@@ -11,7 +11,7 @@ use stdClass;
 
 final class ScriptDefaults
 {
-    /** @param array<string, string> $defaults */
+    /** @param array<string, string|list<string>> $defaults */
     public function __construct(private readonly string $path, private readonly array $defaults) {}
 
     /**
@@ -24,13 +24,14 @@ final class ScriptDefaults
 
         foreach ($this->defaults as $name => $proposed) {
             $current = $scripts->{$name} ?? null;
+            $commands = is_string($proposed) ? [$proposed] : $proposed;
             $status = ! property_exists($scripts, $name) ? 'Missing'
-                : (in_array($current, [$proposed, [$proposed]], true) ? 'Matches default' : 'Conflict');
+                : ((is_string($current) ? [$current] : $current) === $commands ? 'Matches default' : 'Conflict');
             $rows[] = [
                 $name,
                 $status,
                 $status === 'Missing' ? '—' : json_encode($current, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-                $proposed,
+                is_string($proposed) ? $proposed : json_encode($proposed, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             ];
         }
 
